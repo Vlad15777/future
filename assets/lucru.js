@@ -40,5 +40,5 @@ async function model(M,q,byMat){
  for(const k in by){o.parts[k]=merge(by[k]);if(++c%3===0)await pause()}
  return o}
 g.ATA_MODEL=model;
-if(!page){g.window=g;g.onmessage=async e=>{for(const[n,f,v,q,m]of e.data)try{importScripts(f);const o=await model(g[v],q,m),t=[];for(const k in o.parts){const p=o.parts[k];t.push(p.pos.buffer,p.nor.buffer,p.ao.buffer,p.idx.buffer)}if(o.umbra)t.push(o.umbra.d.buffer);g.postMessage({n,o},t)}catch(x){g.postMessage({n,x:String(x)})}};g.postMessage({ok:1})}
+if(!page){g.window=g;g.onmessage=e=>e.data.map(async([n,f,v,q,m])=>{try{const s=await(await fetch(f)).text(),i=s.indexOf('=')+1,z=s.lastIndexOf('.z="'),M=JSON.parse(s.slice(i,s.lastIndexOf('}',z)+1));M.z=s.slice(z+4,s.lastIndexOf('"'));const o=await model(M,q,m),t=[];for(const k in o.parts){const p=o.parts[k];t.push(p.pos.buffer,p.nor.buffer,p.ao.buffer,p.idx.buffer)}if(o.umbra)t.push(o.umbra.d.buffer);g.postMessage({n,o},t)}catch(x){g.postMessage({n,x:String(x)})}});g.postMessage({ok:1})}
 })(self);
