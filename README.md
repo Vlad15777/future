@@ -2,9 +2,9 @@
 
 Site de prezentare pentru service-ul auto **Tyre Express**, Bulevardul Abatorului 4D, Sector 4, București.
 
-**[Vezi site-ul live](https://tyre-express-psi.vercel.app)**
+**[Vezi site-ul live](https://tyre-express-bucuresti.vercel.app)**
 
-[![Prima pagină Tyre Express](preview.jpg)](https://tyre-express-psi.vercel.app)
+[![Prima pagină Tyre Express](preview.jpg)](https://tyre-express-bucuresti.vercel.app)
 
 ## Ce are
 

@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://tyre-express-psi.vercel.app/sitemap.xml
+Sitemap: https://tyre-express-bucuresti.vercel.app/sitemap.xml
