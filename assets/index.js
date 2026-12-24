@@ -94,13 +94,20 @@ const finish=()=>{if(done)return;done=true;show.classList.remove('wait');row(fal
 if(!skip){show.classList.add('wait');stage.style.setProperty('--lit',.16);sp.forEach(s=>s.style.transition='none');(document.fonts?.ready||Promise.resolve()).then(()=>{if(!done){row(true);requestAnimationFrame(()=>requestAnimationFrame(()=>sp.forEach(s=>s.style.transition='')))}})}else done=true;
 const poster=()=>{glb.innerHTML='<img src="assets/img/afis.webp" alt="">';glb.classList.add('on');stage.style.removeProperty('--lit');finish()};
 const js=u=>new Promise((r,x)=>{const s=document.createElement('script');s.src='assets/'+u;s.onload=r;s.onerror=x;document.head.append(s)});
+/* modelele se despachetează pe alt fir; dacă browserul nu permite, o face pagina */
+const models=()=>new Promise((ok,no)=>{
+ const q=Math.min(innerWidth,innerHeight)<700||(navigator.hardwareConcurrency||8)<=4?.62:1,J=[['roata','roata.js','ATA_ROATA',q,0],['masina','masina.js','ATA_MASINA',q,0],['interior','interior.js','ATA_INTERIOR',q,1]],o={};let w=null,own=false;
+ const self_=async()=>{if(own)return;own=true;w?.terminate();try{await js('lucru.js');for(const[n,f,v,a,m]of J)if(!o[n]){await js(f);o[n]=await ATA_MODEL(window[v],a,m)}ok(o)}catch(e){no(e)}};
+ try{w=new Worker('assets/lucru.js');const g=setTimeout(self_,5000);w.onerror=e=>{e.preventDefault?.();clearTimeout(g);self_()};
+  w.onmessage=({data:d})=>{if(own)return;if(d.ok){clearTimeout(g);w.postMessage(J);return}if(d.x)return self_();o[d.n]=d.o;if(J.every(j=>o[j[0]])){w.terminate();ok(o)}}}catch(e){self_()}});
+/* hexagonul se umple pe placa video; la final grăbește până la capăt */
+const filled=()=>new Promise(r=>{const a=load.getAnimations?.({subtree:true})||[];if(!a.length||late)return r();for(const x of a){const t=x.effect.getComputedTiming().duration-(x.currentTime||0);if(t>0)x.updatePlaybackRate(Math.max(1,t/300))}setTimeout(r,330)});
 (async()=>{
  const t=setTimeout(()=>{late=true;stage.style.removeProperty('--lit');finish()},7000);
  try{
   const c=document.createElement('canvas');if(!(c.getContext('webgl2'))||!window.DecompressionStream)throw'fără WebGL';
-  let n=0;const up=()=>load.style.setProperty('--p',++n/7);up();
-  await Promise.all([js('three.min.js').then(up),js('roata.js').then(up),js('masina.js').then(up),js('interior.js').then(up)]);await js('scena.js');await js('erou.js');up();
-  const g=await ATA3D.hero(glb,{calm,skip:skip||late});await g.warm();if(late)g.seek(g.END);window.ATA_GL=g;clearTimeout(t);if(!done)row(true);g.draw(pos(),0,.0001);load.classList.add('off');load.addEventListener('transitionend',()=>load.remove());stage.style.removeProperty('--lit');glb.classList.add('on');gl=g;if(skip||late)finish();
+  const data=models();data.catch(()=>{});await js('three.min.js');await js('scena.js');await js('erou.js');
+  const g=await ATA3D.hero(glb,{calm,skip:skip||late,data});await g.warm();if(late)g.seek(g.END);await filled();window.ATA_GL=g;clearTimeout(t);if(!done)row(true);g.draw(pos(),0,.0001);load.classList.add('off');setTimeout(()=>load.remove(),700);stage.style.removeProperty('--lit');glb.classList.add('on');gl=g;if(skip||late)finish();
  }catch(e){console.warn(e);clearTimeout(t);load.remove();poster()}
 })();
 /* unde pun etichetele pieselor: abatere față de ancoră, la 720 px înălțime */

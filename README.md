@@ -27,6 +27,7 @@ Merge pe telefon, tabletă și calculator. Respectă setarea „Reduce mișcarea
 | `assets/style.css` | Culori, fonturi, butoane, antet, subsol (comune) |
 | `assets/index.*`, `assets/despre.*` | Stilul și logica fiecărei pagini |
 | `assets/erou.js`, `assets/cheia.js`, `assets/scena.js` | Scenele 3D |
+| `assets/lucru.js` | Despachetează modelele 3D pe un fir separat, la încărcare |
 | `assets/masina.js`, `assets/interior.js`, `assets/roata.js`, `assets/cheie.js` | Modelele 3D, comprimate |
 | `assets/img`, `assets/fonts` | Imagini și fontul Mona Sans |
 

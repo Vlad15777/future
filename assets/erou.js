@@ -1,28 +1,37 @@
 /* Scena din deschidere: mașina intră în hală, aripa se deschide în jurul roții, camera intră în compartimentul motor și piesele se desfac acolo. La final mașina se închide la loc. */
-ATA3D.hero=async function(el,{calm=false,skip=false}={}){
- const{T,cl,mix,ease,TAU,unpack,meshPart,lathePart,merge,material,envScene,softTex,glowMat,G,HEX}=ATA3D,tick=()=>new Promise(r=>setTimeout(r));
+ATA3D.hero=async function(el,{calm=false,skip=false,data}={}){
+ const{T,cl,mix,ease,TAU,material,envScene,softTex,glowMat,G,HEX}=ATA3D,tick=()=>new Promise(r=>setTimeout(r)),wait=n=>new Promise(r=>setTimeout(r,n)),beat=()=>Promise.race([new Promise(r=>requestAnimationFrame(()=>setTimeout(r))),wait(80)]);
  const small=Math.min(innerWidth,innerHeight)<700||(navigator.hardwareConcurrency||8)<=4;
  const R=new T.WebGLRenderer({antialias:true,alpha:true,powerPreference:'high-performance'});
  R.outputEncoding=T.sRGBEncoding;R.toneMapping=T.CustomToneMapping;R.toneMappingExposure=1.25;R.autoClear=false;R.debug.checkShaderErrors=false;R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;
- const[BW,BC,BI]=await Promise.all([unpack(ATA_ROATA),unpack(ATA_MASINA),unpack(ATA_INTERIOR)]);
+ const gx=R.getContext(),par=gx.getExtension('KHR_parallel_shader_compile');
+ /* shaderele se compilează în paralel, fără ca pagina să stea după fiecare */
+ async function shaders(jobs,mats){
+  const P=R.info.programs,old=new Set(P),ask=gx.getProgramParameter;gx.getProgramParameter=(p,k)=>k===35718?0:ask.call(gx,p,k);
+  try{for(const j of jobs){j();await beat()}}finally{delete gx.getProgramParameter}
+  const f=P.filter(p=>!old.has(p)&&p.program),e=performance.now()+9000;if(!par)await wait(Math.min(600,f.length*30));else while(performance.now()<e&&f.some(p=>p.program&&!gx.getProgramParameter(p.program,0x91B1)))await wait(12);
+  let n=0,C=null;for(const p of f){if(!p.program)continue;const u=p.getUniforms();C=u.constructor;const q=new C(gx,p.program);u.seq=q.seq;u.map=q.map;p.getAttributes();if(!par||++n%4===0)await beat()}
+  if(C)for(const m of mats()){const q=R.properties.get(m);if(q.currentProgram&&q.uniforms)q.uniformsList=C.seqWithValue(q.currentProgram.getUniforms().seq,q.uniforms)}}
+ const matsOf=(...L)=>{const s=new Set();for(const o of L)o.traverse(x=>x.material&&s.add(x.material));return s};
+ const shape=d=>{const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(d.pos,3));g.setAttribute('normal',new T.BufferAttribute(d.nor,3));g.setAttribute('ao',new T.BufferAttribute(d.ao,1));g.setIndex(new T.BufferAttribute(d.idx,1));g.boundingSphere=new T.Sphere(new T.Vector3(d.s[0],d.s[1],d.s[2]),d.s[3]);return g};
  const scene=new T.Scene(),cam=new T.PerspectiveCamera(26,1,.25,90),world=new T.Group();scene.add(world);
- const pm=new T.PMREMGenerator(R);const env=pm.fromScene(envScene(),.034,.1,80).texture;scene.environment=env;pm.dispose();await tick();
+ const pm=new T.PMREMGenerator(R);const es=envScene();try{pm._setSize(256);const r0=pm._allocateTargets(),q=new T.Mesh(new T.PlaneGeometry(1,1),pm._blurMaterial),tm=R.toneMapping;await shaders([()=>{R.toneMapping=T.NoToneMapping;R.setRenderTarget(r0);R.compile(q,cam);R.compile(es,cam);R.setRenderTarget(null);R.toneMapping=tm}],()=>matsOf(q,es));r0.dispose()}catch(e){R.setRenderTarget(null);R.toneMapping=T.CustomToneMapping}
+ const env=pm.fromScene(es,.034,.1,80).texture;await beat();const{roata:DR,masina:DC,interior:DI}=await data;scene.environment=env;pm.dispose();await tick();
  const sun=new T.DirectionalLight('#fff6ee',1.9);sun.position.set(-1.6,3.6,3.4);sun.castShadow=true;sun.shadow.mapSize.set(small?1024:2048,small?1024:2048);sun.shadow.bias=-.0004;sun.shadow.normalBias=.004;scene.add(sun,sun.target);
 
  /* roata, pe grupe */
  const W=new T.Group();W.position.set(0,.365,.812);world.add(W);const gr={},geo={},U={};
- {const by={};for(const e of ATA_ROATA.parts){(by[e.g+'|'+e.m]??=[]).push(e.L?lathePart(e,small?.62:1):meshPart(BW,e))}
-  let c=0;for(const k in by){const[g,m]=k.split('|');if(!gr[g]){gr[g]=new T.Group();gr[g].name=g;W.add(gr[g]);U[g]={v:{value:1},cut:{value:-99}}}
-   const q=merge(by[k]);geo[k]=q;const o=new T.Mesh(q,material(m,{u:U[g]}));o.castShadow=o.receiveShadow=true;gr[g].add(o);if(++c%6===0)await tick()}}
+ {let c=0;for(const k in DR.parts){const[g,m]=k.split('|');if(!gr[g]){gr[g]=new T.Group();gr[g].name=g;W.add(gr[g]);U[g]={v:{value:1},cut:{value:-99}}}
+   const q=shape(DR.parts[k]);geo[k]=q;const o=new T.Mesh(q,material(m,{u:U[g]}));o.castShadow=o.receiveShadow=true;gr[g].add(o);if(++c%12===0)await tick()}}
  /* mașina */
  const car=new T.Group(),shell=new T.Group(),cut={value:0};world.add(car);car.add(shell);const cu=off=>({car:true,u:{v:{value:1},cut},off});
- let shade=null;const by2={};for(const e of ATA_MASINA.parts){if(e.g==='umbra'){const n=e.w*e.h,d=new Uint8Array(n);let s=0;for(let i=0;i<n;i++){s=(s+BC[e.a+i])&255;d[i]=s}shade=new T.DataTexture(d,e.w,e.h,T.RedFormat);shade.minFilter=shade.magFilter=T.LinearFilter;shade.needsUpdate=true;shade.userData=e.box;continue}(by2[e.g+'|'+e.m]??=[]).push(meshPart(BC,e))}
- for(const k in by2){const m=k.split('|')[1],o=new T.Mesh(merge(by2[k]),material(m,cu()));o.castShadow=false;o.receiveShadow=false;if(m==='geam'||m==='clar')o.renderOrder=3;shell.add(o)}await tick();
+ const sh=DC.umbra,shade=new T.DataTexture(sh.d,sh.w,sh.h,T.RedFormat);shade.minFilter=shade.magFilter=T.LinearFilter;shade.needsUpdate=true;shade.userData=sh.box;
+ for(const k in DC.parts){const m=k.split('|')[1],o=new T.Mesh(shape(DC.parts[k]),material(m,cu()));o.castShadow=false;o.receiveShadow=false;if(m==='geam'||m==='clar')o.renderOrder=3;shell.add(o)}await tick();
  const spinners=[];for(const[x,z,ry]of[[2.9,.812,0],[0,-.812,Math.PI],[2.9,-.812,Math.PI]]){const g=new T.Group(),q=new T.Group();g.position.set(x,.365,z);g.rotation.y=ry;g.add(q);const off=new T.Vector3(x,.365,z);
   for(const k in geo){const[a,m]=k.split('|');if(!['anvelopa','janta','prezoane','disc','etrier'].includes(a)||(z<0&&a!=='anvelopa'&&a!=='janta'))continue;const o=new T.Mesh(geo[k],material(m,cu(off)));(a==='etrier'?g:q).add(o)}car.add(g);spinners.push([q,ry?-1:1])}
  /* compartimentul motor: se randează separat, puțin neclar, în spatele pieselor */
  const inS=new T.Scene();inS.environment=env;const iw=new T.Group();inS.add(iw);
- {const by={};for(const e of ATA_INTERIOR.parts)(by[e.m]??=[]).push(meshPart(BI,e));let c=0;for(const m in by){const mt=material(m,{int:true});mt.envMapIntensity=m.startsWith('tabla')?.42:.72;iw.add(new T.Mesh(merge(by[m]),mt));if(++c%6===0)await tick()}
+ {for(const m in DI.parts){const mt=material(m,{int:true});mt.envMapIntensity=m.startsWith('tabla')?.42:.72;iw.add(new T.Mesh(shape(DI.parts[m]),mt))}await tick();
   const g=new T.Group();g.position.set(0,.365,-.812);g.rotation.y=Math.PI;for(const k in geo){const[a,m]=k.split('|');if(['anvelopa','janta','disc','etrier','arc','amortizor','amort_sus','brat','fuzeta'].includes(a)){const q=material(m,{int:true});q.envMapIntensity=.7;g.add(new T.Mesh(geo[k],q))}}iw.add(g)}
  const L1=new T.PointLight('#ffd2a6',2.2,3.2,1.6),L2=new T.PointLight('#6fd3ea',2.4,3.4,1.5),L3=new T.DirectionalLight('#dff4fa',.55);L1.position.set(.25,.93,.15);L2.position.set(-.5,.30,.45);L3.position.set(1,2.2,2.6);inS.add(L1,L2,L3);
  const rt=new T.WebGLRenderTarget(8,8,{type:T.HalfFloatType,samples:small?2:4}),bu={t:{value:rt.texture},px:{value:new T.Vector2()},b:{value:1},a:{value:1},l:{value:0}};
@@ -120,15 +129,23 @@ ATA3D.hero=async function(el,{calm=false,skip=false}={}){
  function tags(step){const l=TAGS[step]||[];return l.map(([n,g,c])=>{v3.set(...c);if(g==='amort_sus'){}gr[g].updateWorldMatrix(true,false);const r=gr[g].rotation.z;if(r)v3.applyAxisAngle(v4.set(0,0,1),-r);v3.applyMatrix4(gr[g].matrixWorld).project(cam);return[n,(v3.x*.5+.5)*Wd,(-v3.y*.5+.5)*Hd,v3.z]})}
  /* pregătire înainte de intro: shaderele, modelele și texturile ajung pe placa video cât se vede încărcarea, apoi se alege calitatea */
  async function warm(){
-  const c=R.getContext(),keep=I,all=[],px1=new Uint8Array(4),flush=()=>c.readPixels(0,0,1,1,c.RGBA,c.UNSIGNED_BYTE,px1);
-  const seen=async()=>{const x=c.getExtension('KHR_parallel_shader_compile');if(!x)return;const e=performance.now()+6000;while(performance.now()<e&&R.info.programs.some(q=>q.program&&!c.getProgramParameter(q.program,0x91B1)))await new Promise(r=>setTimeout(r,16))};
-  const pass=async()=>{R.setRenderTarget(null);R.compile(scene,cam);await tick();R.compile(fs,cam);R.compile(bs,cam);R.setRenderTarget(rt);R.compile(inS,cam);R.setRenderTarget(null);await seen();
-   full=true;for(const s of[scene,inS])s.traverse(o=>{if(o.frustumCulled&&(o.isMesh||o.isSprite)){all.push(o);o.frustumCulled=false}});
-   for(const t of[1.15,1.6,END]){I=t;draw(0,0,0);flush();await tick()}
-   full=false;for(const o of all)o.frustumCulled=true;all.length=0};
+  const c=gx,keep=I,WGS=c.SYNC_GPU_COMMANDS_COMPLETE!==undefined;
+  // așteaptă placa video fără să oprească pagina
+  const done=()=>new Promise(r=>{if(!WGS){const p=new Uint8Array(4);c.readPixels(0,0,1,1,c.RGBA,c.UNSIGNED_BYTE,p);return r()}const s=c.fenceSync(c.SYNC_GPU_COMMANDS_COMPLETE,0),e=performance.now()+4000,q=new MessageChannel();c.flush();q.port1.onmessage=()=>{if(c.getSyncParameter(s,c.SYNC_STATUS)===c.SIGNALED||performance.now()>e){c.deleteSync(s);q.port1.close();r()}else setTimeout(()=>q.port2.postMessage(0),1)};q.port2.postMessage(0)});
+  const pass=async()=>{
+   const dq=new T.Mesh(floor.geometry,new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,side:T.DoubleSide}));
+   await shaders([()=>{R.setRenderTarget(null);R.compile(scene,cam)},()=>{R.compile(fs,cam);R.compile(bs,cam)},()=>{R.setRenderTarget(rt);R.compile(inS,cam)},()=>{scene.add(dq);const v=world.visible;R.setRenderTarget(rt);world.removeFromParent();R.compile(scene,cam);scene.add(world);world.visible=v;R.setRenderTarget(null)}],()=>matsOf(scene,fs,bs,inS));scene.remove(dq);
+   // modelele urcă în tranșe mici, desenate într-un colț de 2 pixeli
+   const all=[];for(const s of[scene,inS])s.traverse(o=>{if(o.isMesh||o.isSprite)all.push([o,o.frustumCulled])});
+   full=true;for(const[o]of all){o.frustumCulled=false;o.layers.set(5)}
+   R.setScissorTest(true);R.setScissor(0,0,2,2);rt.scissorTest=true;rt.scissor.set(0,0,2,2);I=1.6;
+   for(let k=0;k<all.length;){const L=[];let n=0;while(k<all.length&&(n<45000&&L.length<14||!L.length)){const o=all[k++][0];n+=o.geometry?.attributes.position?.count||0;o.layers.set(0);L.push(o)}draw(0,0,0);await done();await beat();for(const o of L)o.layers.set(5)}
+   for(const[o]of all)o.layers.set(0);R.setScissorTest(false);rt.scissorTest=false;rt.scissor.set(0,0,rt.width,rt.height);
+   for(const t of[1.15,1.6,END]){I=t;draw(0,0,0);await done();await beat()}
+   full=false;for(const[o,f]of all)o.frustumCulled=f};
   await pass();
-  if(!calm&&!skip)for(let k=0;k<2;k++){const m=[];for(const t of[1,1,1,1.7,1.7,1.7]){I=t;const a=performance.now();draw(0,0,0);flush();m.push(performance.now()-a);await tick()}m.sort((a,b)=>a-b);if(m[3]<(k?24:13))break;lower();if(lvl===2)await pass();else{I=1;draw(0,0,0);flush()}}
-  I=keep;draw(0,0,0);flush();
+  if(!calm&&!skip)for(let k=0;k<2;k++){const m=[];for(const t of[1,1,1,1.7,1.7,1.7]){I=t;const a=performance.now();draw(0,0,0);await done();m.push(performance.now()-a);await beat()}m.sort((a,b)=>a-b);if(m[3]<(k?26:15))break;lower();if(lvl===2)await pass();else{I=1;draw(0,0,0);await done()}}
+  I=keep;draw(0,0,0);await done();
  }
  let lvl=0;const lower=()=>{if(++lvl===1)R.setPixelRatio(Math.max(.75,R.getPixelRatio()*.72));else if(lvl===2){R.shadowMap.enabled=false;sun.castShadow=false;scene.traverse(o=>{if(o.material)o.material.needsUpdate=true});R.setPixelRatio(Math.max(.6,R.getPixelRatio()*.8))}size()};
  return{draw,warm,tags,TAGS,lower,seek:t=>{I=t},get intro(){return I},END,R,scene,cam,gr,info:()=>R.info.render};
